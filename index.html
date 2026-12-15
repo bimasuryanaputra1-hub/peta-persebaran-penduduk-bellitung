@@ -1,0 +1,117 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Peta Persebaran Penduduk Kabupaten Belitung</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+<style>
+body {
+    margin: 0;
+    font-family: Arial;
+    background: #f1f5f9;
+}
+header {
+    background: #164e63;
+    color: white;
+    text-align: center;
+    padding: 15px;
+}
+#map {
+    height: 75vh;
+    width: 100%;
+}
+.info {
+    background: white;
+    padding: 15px;
+    text-align: center;
+}
+.legend {
+    background: white;
+    padding: 12px;
+    line-height: 24px;
+    border-radius: 8px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+<h2>PETA PERSEBARAN PENDUDUK</h2>
+<h3>KABUPATEN BELITUNG</h3>
+<p>Provinsi Kepulauan Bangka Belitung</p>
+</header>
+
+<div id="map"></div>
+
+<div class="info">
+<h3>Persebaran Penduduk Kabupaten Belitung</h3>
+<p>Peta menampilkan persebaran penduduk berdasarkan kecamatan.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<script>
+
+var map = L.map('map').setView([-2.87,107.95],10);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+attribution:'© OpenStreetMap'
+}).addTo(map);
+
+// Data perkiraan lokasi pusat kecamatan.
+// Angka penduduk perlu diganti dengan data resmi BPS.
+var data = [
+{nama:"Tanjung Pandan",lat:-2.75,lon:107.65,penduduk:105000},
+{nama:"Membalong",lat:-3.05,lon:107.70,penduduk:25000},
+{nama:"Sijuk",lat:-2.57,lon:107.75,penduduk:33000},
+{nama:"Badau",lat:-2.83,lon:107.55,penduduk:18000},
+{nama:"Selat Nasik",lat:-2.87,lon:107.35,penduduk:7000}
+];
+
+function warna(jumlah){
+if(jumlah >= 100000) return "#b91c1c";
+if(jumlah >= 30000) return "#ea580c";
+if(jumlah >= 15000) return "#eab308";
+return "#16a34a";
+}
+
+data.forEach(function(d){
+
+L.circleMarker([d.lat,d.lon],{
+radius:8 + d.penduduk/12000,
+fillColor:warna(d.penduduk),
+color:"#222",
+weight:1,
+fillOpacity:0.8
+}).addTo(map).bindPopup(
+"<b>"+d.nama+"</b><br>"+
+"Jumlah penduduk (data contoh): "+
+d.penduduk.toLocaleString("id-ID")+" jiwa"
+);
+
+});
+
+// Legenda
+var legend=L.control({position:"bottomright"});
+
+legend.onAdd=function(){
+var div=L.DomUtil.create("div","legend");
+div.innerHTML=
+"<b>Jumlah Penduduk</b><br>"+
+"🟢 Di bawah 15.000 jiwa<br>"+
+"🟡 15.000–29.999 jiwa<br>"+
+"🟠 30.000–99.999 jiwa<br>"+
+"🔴 100.000 jiwa ke atas";
+return div;
+};
+
+legend.addTo(map);
+
+</script>
+</body>
+</html>
