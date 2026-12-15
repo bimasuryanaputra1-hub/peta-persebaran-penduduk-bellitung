@@ -1,24 +1,25 @@
 
+
 <!DOCTYPE html>
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Peta Persebaran Penduduk Kabupaten Belitung</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kepadatan Penduduk Kabupaten Belitung</title>
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 
 <style>
 body {
     margin: 0;
-    font-family: Arial;
+    font-family: Arial, sans-serif;
     background: #f1f5f9;
 }
 header {
     background: #164e63;
     color: white;
+    padding: 18px;
     text-align: center;
-    padding: 15px;
 }
 #map {
     height: 75vh;
@@ -32,8 +33,18 @@ header {
 .legend {
     background: white;
     padding: 12px;
-    line-height: 24px;
-    border-radius: 8px;
+    line-height: 23px;
+    border-radius: 7px;
+}
+.color {
+    display: inline-block;
+    width: 15px;
+    height: 15px;
+    margin-right: 7px;
+}
+#status {
+    padding: 10px;
+    text-align: center;
 }
 </style>
 </head>
@@ -41,76 +52,203 @@ header {
 <body>
 
 <header>
-<h2>PETA PERSEBARAN PENDUDUK</h2>
+<h2>PETA KEPADATAN PENDUDUK</h2>
 <h3>KABUPATEN BELITUNG</h3>
-<p>Provinsi Kepulauan Bangka Belitung</p>
+<p>Persebaran Penduduk Menurut Kecamatan Tahun 2024</p>
 </header>
 
+<div id="status">Memuat batas wilayah kecamatan...</div>
 <div id="map"></div>
 
 <div class="info">
-<h3>Persebaran Penduduk Kabupaten Belitung</h3>
-<p>Peta menampilkan persebaran penduduk berdasarkan kecamatan.</p>
+<h3>Informasi Kepadatan Penduduk</h3>
+<p>
+Peta menunjukkan tingkat kepadatan penduduk
+di setiap kecamatan Kabupaten Belitung.
+</p>
+<p>Sumber: Pemerintah Kabupaten Belitung, 2025</p>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
 
-var map = L.map('map').setView([-2.87,107.95],10);
+// Membuat peta
+var map = L.map('map').setView([-2.85,107.65],10);
 
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
-attribution:'© OpenStreetMap'
+    attribution: '&copy; OpenStreetMap'
 }).addTo(map);
 
-// Data perkiraan lokasi pusat kecamatan.
-// Angka penduduk perlu diganti dengan data resmi BPS.
-var data = [
-{nama:"Tanjung Pandan",lat:-2.75,lon:107.65,penduduk:105000},
-{nama:"Membalong",lat:-3.05,lon:107.70,penduduk:25000},
-{nama:"Sijuk",lat:-2.57,lon:107.75,penduduk:33000},
-{nama:"Badau",lat:-2.83,lon:107.55,penduduk:18000},
-{nama:"Selat Nasik",lat:-2.87,lon:107.35,penduduk:7000}
-];
+// Data penduduk tahun 2024
+var data = {
+    "Tanjungpandan": {
+        penduduk: 109863,
+        luas: 378.448,
+        kepadatan: 290.29
+    },
+    "Membalong": {
+        penduduk: 27411,
+        luas: 909.550,
+        kepadatan: 30.13
+    },
+    "Badau": {
+        penduduk: 15814,
+        luas: 458.200,
+        kepadatan: 34.51
+    },
+    "Sijuk": {
+        penduduk: 33365,
+        luas: 413.992,
+        kepadatan: 80.59
+    },
+    "Selat Nasik": {
+        penduduk: 5952,
+        luas: 133.500,
+        kepadatan: 44.58
+    }
+};
 
-function warna(jumlah){
-if(jumlah >= 100000) return "#b91c1c";
-if(jumlah >= 30000) return "#ea580c";
-if(jumlah >= 15000) return "#eab308";
-return "#16a34a";
+// Mengatur warna berdasarkan kepadatan
+function getColor(d) {
+    return d > 200 ? '#b91c1c' :
+           d > 100 ? '#f97316' :
+           d > 50  ? '#facc15' :
+                     '#22c55e';
 }
 
-data.forEach(function(d){
+// Menyamakan penulisan nama kecamatan
+function normalize(text) {
+    return String(text)
+        .toLowerCase()
+        .replace(/kecamatan/g, '')
+        .replace(/[^a-z]/g, '');
+}
 
-L.circleMarker([d.lat,d.lon],{
-radius:8 + d.penduduk/12000,
-fillColor:warna(d.penduduk),
-color:"#222",
-weight:1,
-fillOpacity:0.8
-}).addTo(map).bindPopup(
-"<b>"+d.nama+"</b><br>"+
-"Jumlah penduduk (data contoh): "+
-d.penduduk.toLocaleString("id-ID")+" jiwa"
-);
+// Mencari nama kecamatan di GeoJSON
+function findDistrict(properties) {
+    var values = Object.values(properties)
+        .filter(v => typeof v === 'string')
+        .map(normalize);
 
-});
+    return Object.keys(data).find(name =>
+        values.includes(normalize(name))
+    );
+}
 
-// Legenda
-var legend=L.control({position:"bottomright"});
+// Mengambil batas administrasi otomatis
+async function loadMap() {
+    try {
+        var metadata = await fetch(
+          'https://www.geoboundaries.org/api/current/gbOpen/IDN/ADM3/'
+        ).then(r => {
+            if (!r.ok) throw new Error('Metadata batas wilayah tidak tersedia');
+            return r.json();
+        });
 
-legend.onAdd=function(){
-var div=L.DomUtil.create("div","legend");
-div.innerHTML=
-"<b>Jumlah Penduduk</b><br>"+
-"🟢 Di bawah 15.000 jiwa<br>"+
-"🟡 15.000–29.999 jiwa<br>"+
-"🟠 30.000–99.999 jiwa<br>"+
-"🔴 100.000 jiwa ke atas";
-return div;
+        var geoUrl = metadata.simplifiedGeometryGeoJSON ||
+                     metadata.gjDownloadURL;
+
+        var geo = await fetch(geoUrl).then(r => {
+            if (!r.ok) throw new Error('GeoJSON gagal dimuat');
+            return r.json();
+        });
+
+        // Memilih lima kecamatan Kabupaten Belitung
+        var features = geo.features.filter(f =>
+            findDistrict(f.properties || {}) !== undefined
+        );
+
+        if (features.length !== 5) {
+            throw new Error(
+                'Batas lima kecamatan tidak ditemukan lengkap. Periksa data ADM3.'
+            );
+        }
+
+        // Membuat layer peta
+        var layer = L.geoJSON(features, {
+
+            style: function(feature) {
+                var name = findDistrict(feature.properties);
+                var d = data[name].kepadatan;
+
+                return {
+                    fillColor: getColor(d),
+                    weight: 2,
+                    opacity: 1,
+                    color: '#333',
+                    fillOpacity: 0.75
+                };
+            },
+
+            onEachFeature: function(feature, layer) {
+                var name = findDistrict(feature.properties);
+                var d = data[name];
+
+                layer.bindPopup(
+                    '<b>Kecamatan ' + name + '</b><br>' +
+                    'Jumlah penduduk: ' +
+                    d.penduduk.toLocaleString('id-ID') + ' jiwa<br>' +
+                    'Luas wilayah: ' + d.luas + ' km²<br>' +
+                    '<b>Kepadatan: ' + d.kepadatan +
+                    ' jiwa/km²</b>'
+                );
+
+                layer.bindTooltip(
+                    name + '<br>' + d.kepadatan +
+                    ' jiwa/km²',
+                    {
+                        permanent: true,
+                        direction: 'center',
+                        className: 'district-label'
+                    }
+                );
+
+                layer.on({
+                    mouseover: function(e) {
+                        e.target.setStyle({
+                            weight: 4,
+                            fillOpacity: 0.95
+                        });
+                    },
+                    mouseout: function(e) {
+                        layer.resetStyle(e.target);
+                    }
+                });
+            }
+
+        }).addTo(map);
+
+        map.fitBounds(layer.getBounds());
+        document.getElementById('status').innerText =
+            'Berhasil memuat 5 kecamatan Kabupaten Belitung';
+
+    } catch(error) {
+        document.getElementById('status').innerText =
+            'Gagal memuat peta: ' + error.message;
+        console.error(error);
+    }
+}
+
+// Legenda warna
+var legend = L.control({position:'bottomright'});
+
+legend.onAdd = function() {
+    var div = L.DomUtil.create('div','legend');
+
+    div.innerHTML =
+        '<b>Kepadatan Penduduk</b><br>' +
+        '<span class="color" style="background:#22c55e"></span> 0–50 jiwa/km²<br>' +
+        '<span class="color" style="background:#facc15"></span> 50–100 jiwa/km²<br>' +
+        '<span class="color" style="background:#f97316"></span> 100–200 jiwa/km²<br>' +
+        '<span class="color" style="background:#b91c1c"></span> Di atas 200 jiwa/km²';
+
+    return div;
 };
 
 legend.addTo(map);
+
+loadMap();
 
 </script>
 </body>
